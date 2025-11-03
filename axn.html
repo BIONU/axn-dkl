@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AXN — Simple Player (DOOKEELA)</title>
+  <style>
+    body{font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial; margin:0; padding:1rem; background:#0f172a; color:#e6eef8}
+    .wrap{max-width:1000px;margin:0 auto}
+    header{display:flex;gap:1rem;align-items:center; margin-bottom:1rem}
+    header h1{font-size:1.1rem;margin:0}
+    .box{background:#0b1220;padding:0.75rem;border-radius:12px;box-shadow:0 6px 24px rgba(2,6,23,.6)}
+    iframe{width:100%;height:360px;border-radius:8px;border:0;background:#000}
+    video{width:100%;height:360px;background:#000;border-radius:8px;outline:none}
+    label{display:block;margin-top:0.75rem;font-size:0.9rem;color:#9fb0d9}
+    input[type=text]{width:100%;padding:0.5rem;border-radius:8px;border:1px solid #20314a;background:#071226;color:#e6eef8}
+    .row{display:flex;gap:0.5rem;margin-top:0.5rem}
+    button{padding:0.5rem 0.75rem;border-radius:8px;border:0;background:#0ea5a3;color:#012;cursor:pointer}
+    small{color:#7fa2d4}
+    .hint{margin-top:0.5rem;color:#9fb0d9;font-size:0.9rem}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>AXN — ตัวเล่นสำหรับ: https://dookeela2.live/live-tv/axn</h1>
+    </header>
+
+    <!-- แสดงหน้าเว็บต้นทาง -->
+    <div class="box">
+      <strong>Preview page (embedded):</strong>
+      <p class="hint">ถ้าหน้าเว็บไม่ยอมฝัง ให้กด “Open page” แทน</p>
+      <iframe id="preview" src="https://dookeela2.live/live-tv/axn" sandbox="allow-scripts allow-same-origin allow-popups"></iframe>
+      <div class="row" style="margin-top:0.5rem">
+        <a href="https://dookeela2.live/live-tv/axn" target="_blank"><button>Open page</button></a>
+        <button id="reload">Reload iframe</button>
+      </div>
+    </div>
+
+    <!-- ตัวเล่น HLS -->
+    <div class="box" style="margin-top:1rem">
+      <strong>HLS player (.m3u8)</strong>
+      <p class="hint">วาง URL ของสตรีม .m3u8 แล้วกด Play</p>
+
+      <label for="stream">Direct stream URL (.m3u8)</label>
+      <input id="stream" type="text" placeholder="วาง URL เช่น https://.../playlist.m3u8" />
+
+      <div class="row">
+        <button id="play">Play</button>
+        <button id="stop">Stop</button>
+      </div>
+
+      <video id="video" controls playsinline></video>
+    </div>
+
+    <!-- วิธีหาลิงก์ -->
+    <div class="box" style="margin-top:1rem">
+      <strong>วิธีหาลิงก์ .m3u8 จากหน้าเว็บ</strong>
+      <ol>
+        <li>กด F12 เปิด DevTools → Network → กรองคำว่า <code>m3u8</code></li>
+        <li>รีเฟรชหน้า จะเห็นลิงก์ที่ลงท้ายด้วย .m3u8</li>
+        <li>คัดลอกลิงก์นั้นมาวางที่ช่องด้านบน</li>
+      </ol>
+      <pre style="background:#02101a;padding:0.5rem;border-radius:8px;color:#aee8ff">
+curl -L -H "User-Agent: OTT Navigator/1.6.8 (Linux;Android 11) ExoPlayerLib/2.18.1" "PASTE_M3U8_URL_HERE"
+      </pre>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const video = document.getElementById('video');
+      let hls;
+
+      async function ensureHls(){
+        if(window.Hls) return window.Hls;
+        return new Promise((res, rej) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.0/hls.min.js';
+          s.onload = () => res(window.Hls);
+          s.onerror = rej;
+          document.head.appendChild(s);
+        });
+      }
+
+      document.getElementById('play').addEventListener('click', async () => {
+        const url = document.getElementById('stream').value.trim();
+        if(!url){ alert('วาง URL .m3u8 ก่อน'); return; }
+
+        if (video.canPlayType('application/vnd.apple.mpegurl')) {
+          video.src = url;
+          video.play();
+          return;
+        }
+
+        const Hls = await ensureHls();
+        if (Hls.isSupported()) {
+          if(hls){ hls.destroy(); hls = null; }
+          hls = new Hls();
+          hls.loadSource(url);
+          hls.attachMedia(video);
+          hls.on(Hls.Events.MANIFEST_PARSED, function() { video.play(); });
+        } else {
+          alert('เบราว์เซอร์นี้ไม่รองรับ HLS');
+        }
+      });
+
+      document.getElementById('stop').addEventListener('click', () => {
+        if(hls){ hls.destroy(); hls = null; }
+        video.pause();
+        video.removeAttribute('src');
+      });
+
+      document.getElementById('reload').addEventListener('click', () => {
+        const f = document.getElementById('preview');
+        f.src = f.src;
+      });
+    })();
+  </script>
+</body>
+</html>
